@@ -1,5 +1,5 @@
 import 'server-only'; // the build fails if this file is ever imported from browser code
-import { Credits } from 'usercredits';
+import { Credits } from '@usercredits/sdk';
 
 /** What one "Generate" costs. Decide what one credit buys in your app and keep it stable. */
 export const GENERATE_COST = 10;

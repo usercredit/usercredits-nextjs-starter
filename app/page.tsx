@@ -1,7 +1,7 @@
 import { io } from 'next/cache';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { CreditsError, type Entry } from 'usercredits';
+import { CreditsError, type Entry } from '@usercredits/sdk';
 import { GENERATE_COST, readBalance, readHistory } from '@/lib/credits';
 import { getUser } from '@/lib/supabase/server';
 import { GeneratePanel } from './generate-panel';

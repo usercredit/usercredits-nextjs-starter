@@ -1,4 +1,4 @@
-import { CreditsError, CreditsUnavailableError, InsufficientCreditsError, type Credits, type Reservation } from 'usercredits';
+import { CreditsError, CreditsUnavailableError, InsufficientCreditsError, type Credits, type Reservation } from '@usercredits/sdk';
 import { GENERATE_COST, creditsClient } from '@/lib/credits';
 import { fakeAiCall, parseFakeAiMode } from '@/lib/fake-ai';
 import { getUser } from '@/lib/supabase/server';
