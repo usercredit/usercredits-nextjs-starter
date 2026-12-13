@@ -97,11 +97,11 @@ Everything below happens in sandbox: no real money moves.
    cp .env.example .env.local
    ```
 
-2. **Supabase.** Create a project at supabase.com. From *Project Settings → API* copy the project URL and
-   the publishable key into `.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`;
+2. **Supabase.** Create a project at supabase.com. From the project's API settings copy the project URL
+   and the publishable key into `.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`;
    an older project's "anon" key works in the same place). New users must confirm their email by default:
    either click the link in the email (it comes back to `/auth/confirm`), or switch "Confirm email" off
-   under *Authentication → Sign In / Providers → Email* while you try things out.
+   in the project's Authentication settings (Email provider) while you try things out.
 
 3. **Create a UserCredits account** at https://app.usercredits.dev/app/. You get a sandbox environment
    and a sandbox key (`ck_test_…`) at once. The key is shown one time: put it in `.env.local` as
