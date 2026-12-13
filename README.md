@@ -1,7 +1,7 @@
 # UserCredits Next.js starter
 
 > **Status, December 2026: UserCredits is not live yet.** The hosted service (usercredits.dev) and the
-> `usercredits` npm package have not launched as of this writing. Until they do, there is no account to
+> SDK's npm package (working name `usercredits`) have not launched as of this writing. Until they do, there is no account to
 > create and `npm install` cannot download the SDK. What works today: the tests, and the app itself,
 > run against a small local stub of the service. See [Before UserCredits is live](#before-usercredits-is-live).
 > The rest of this README describes how the starter works once the service is live.
@@ -137,9 +137,10 @@ Everything below happens in sandbox: no real money moves.
 
 As of this writing the service and the npm package are not public. Two things follow.
 
-**1. The SDK cannot be downloaded from npm yet.** `package.json` already names it the way it will be
-published (`"usercredits": "^0.1.0"`), so a plain `npm install` fails with a "404 Not Found" for
-`usercredits`. Until the package is published, install it from a tarball built from the SDK's source
+**1. The SDK cannot be downloaded from npm yet, and its npm name is not final.** `package.json` names it
+`usercredits` for now (`"usercredits": "^0.1.0"`), so a plain `npm install` fails with a "404 Not Found" for
+`usercredits`. The published name may differ; this starter will be updated when the package is released.
+Until then, install it from a tarball built from the SDK's source
 (only people with access to the UserCredits source can do this):
 
 ```bash
