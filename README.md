@@ -39,30 +39,35 @@ Why not simply "check the balance, then deduct"? Because two requests at the sam
 the check and spend the same credits. A hold prevents that. And if your server crashes between step 1 and
 step 3, the hold expires by itself (after 15 minutes by default) and the credits go back.
 
-The starter does all three steps with one SDK call, `withCredits`:
+The route in this starter spells the three steps out:
 
 ```ts
 // app/api/generate/route.ts (shortened)
-const text = await creditsClient().withCredits(user.id, GENERATE_COST, () => fakeAiCall(prompt), {
-  idempotencyKey, // the same request sent twice is charged once
-});
-```
-
-Written out step by step, the same thing looks like this:
-
-```ts
 const credits = creditsClient();
 
 // 1. Reserve. Throws InsufficientCreditsError when the user cannot afford it.
-const { reservation } = await credits.reserve({ userId: user.id, amount: 10 });
+const hold = await credits.reserve({ userId: user.id, amount: GENERATE_COST, idempotencyKey });
+if (hold.replayed) return duplicateRequest(); // the same request again: never do paid work twice
+
+let text: string;
 try {
-  const text = await callYourModel(prompt); // 2. Do the work
-  await credits.confirm(reservation.id);    // 3a. It worked: charge the hold
-  return text;
-} catch (err) {
-  await credits.release(reservation.id);    // 3b. It failed: give the credits back
-  throw err;
+  text = await fakeAiCall(prompt);              // 2. Do the work
+} catch {
+  await credits.release(hold.reservation.id);   // 3b. It failed: give the credits back
+  return generationFailed();
 }
+await credits.confirm(hold.reservation.id);     // 3a. It worked: charge the hold
+```
+
+The browser sends an `Idempotency-Key` header with every click. If the same request arrives twice (a
+double click, or an automatic retry after a lost answer), the second one is recognised and refused: the
+AI call does not run again and the user is charged once.
+
+For work your own server starts (a queue job, a scheduled task), the SDK has a shortcut that does steps
+1 and 3 around your function in one call:
+
+```ts
+const result = await credits.withCredits(job.userId, 10, () => render(job), { idempotencyKey: `render-${job.id}` });
 ```
 
 What the user of this starter sees:
@@ -72,7 +77,7 @@ What the user of this starter sees:
 | Enough credits, the AI call works | 200 with the text | 10 charged |
 | Enough credits, the AI call fails | 502 "The AI call failed. Your credits were given back." | nothing charged |
 | Not enough credits | 402 "This costs 10 credits and you have 5." plus a link to the pricing section | nothing charged, the AI call did not run |
-| The same request arrives twice (a retry) | 200 both times | charged once |
+| The same request arrives twice (a double click, a retry) | 200 the first time, then 409 "This request was already received." | charged once, the AI call runs once |
 | Nobody is signed in | 401 | nothing |
 
 The AI call in this starter is a pretend one (`lib/fake-ai.ts`): it waits a moment and fails about one
@@ -181,8 +186,8 @@ UserCredits is the in-memory stand-in. They check that:
 - a successful generation charges the credits;
 - a failed generation gives them back;
 - too few credits (or none at all) answers 402 and spends nothing;
-- the same request sent twice with the same `Idempotency-Key` is charged once, and two different
-  requests are charged twice;
+- the same request sent twice with the same `Idempotency-Key` is charged once and the AI call is not
+  repeated, also when the first attempt failed; two different requests are charged twice;
 - a request without a signed-in user is refused;
 - an empty prompt is refused without touching the credits;
 - the balance and the history show what happened, newest first, with held credits shown separately.
@@ -206,12 +211,14 @@ USERCREDITS_BASE_URL=https://api.usercredits.dev USERCREDITS_API_KEY=ck_test_...
 - **Replace the pretend AI call** in `lib/fake-ai.ts` with your model, and remove the "mode" switch from
   the page and the route.
 - **Decide what one credit buys** and keep it stable (`GENERATE_COST` in `lib/credits.ts`). If the real
-  cost is only known afterwards (tokens used), reserve the most it can cost and call `run.setCost(actual)`
-  inside `withCredits`; the rest goes back to the user.
-- **Remember results for retries.** The starter never charges a repeated request twice, but it does run
-  the AI call again. In a real app, store the result under the request's key and return it on a retry.
-- **Decide what happens when credits are unreachable.** By default nobody gets anything for free
-  (the route answers 503). The SDK's `onUnreachable: 'fail_open'` serves users uncharged instead.
+  cost is only known afterwards (tokens used), reserve the most it can cost and confirm the real amount:
+  `credits.confirm(id, { amount: actual })`. The rest goes back to the user.
+- **Remember results for retries.** The starter refuses a repeated request, so nobody gets a second AI
+  call for one charge, but the answer of the first attempt is not kept. In a real app, store the result
+  under the request's key and return it again when the same request is retried.
+- **Decide what happens when credits are unreachable.** The starter answers 503 and does not run the AI
+  call, so nobody gets anything for free. If you would rather serve users uncharged during an outage,
+  change that branch of the route.
 - **One subscription per user.** Hide the monthly "Buy" button for users who already subscribe, and give
   them a way to cancel (Paddle's customer portal).
 - **Show real prices.** The prices in `lib/plans.ts` are plain text. Paddle can give you localized

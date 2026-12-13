@@ -31,6 +31,7 @@ export function GeneratePanel({ cost }: { cost: number }) {
       });
       const body = await response.json().catch(() => ({}));
       if (response.ok) setResult({ kind: 'ok', text: `${body.text} (${body.charged} credits charged)` });
+      else if (response.status === 409) setResult({ kind: 'error', text: body.message ?? 'This request was already received.' });
       else if (response.status === 402) setResult({ kind: 'no_credits', text: body.message ?? 'Not enough credits.' });
       else if (response.status === 502) setResult({ kind: 'failed', text: body.message ?? 'The AI call failed.' });
       else setResult({ kind: 'error', text: body.message ?? 'Something went wrong.' });

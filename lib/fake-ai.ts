@@ -8,8 +8,6 @@
  */
 export type FakeAiMode = 'random' | 'succeed' | 'fail';
 
-export class FakeAiError extends Error {}
-
 export function parseFakeAiMode(value: unknown): FakeAiMode {
   return value === 'succeed' || value === 'fail' ? value : 'random';
 }
@@ -17,7 +15,7 @@ export function parseFakeAiMode(value: unknown): FakeAiMode {
 export async function fakeAiCall(prompt: string, mode: FakeAiMode = 'random'): Promise<string> {
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (mode === 'fail' || (mode === 'random' && Math.random() < 1 / 3)) {
-    throw new FakeAiError('The pretend AI provider timed out.');
+    throw new Error('The pretend AI provider timed out.');
   }
   return `Pretend AI answer to: "${prompt}"`;
 }

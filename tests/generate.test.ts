@@ -84,11 +84,24 @@ describe('POST /api/generate', () => {
     const retry = await generate({ prompt: 'hello', mode: 'succeed' }, key);
 
     expect(first.status).toBe(200);
-    expect(retry.status).toBe(200);
     expect((await first.json()).charged).toBe(GENERATE_COST);
-    expect((await retry.json()).charged).toBe(0);
+    expect(retry.status).toBe(409); // recognised as the same request: no second AI call, no second charge
+    expect((await retry.json()).error).toBe('duplicate_request');
     expect(await readBalance(userId)).toEqual({ available: 100 - GENERATE_COST, held: 0 });
     expect(await historyTypes(userId)).toEqual(['confirm', 'reserve', 'grant']); // one hold, one charge
+  });
+
+  it('does not run or charge a repeated request whose first attempt failed', async () => {
+    const userId = (session.userId = await newUser(100));
+    const key = randomUUID();
+
+    const first = await generate({ prompt: 'hello', mode: 'fail' }, key);
+    const retry = await generate({ prompt: 'hello', mode: 'succeed' }, key);
+
+    expect(first.status).toBe(502);
+    expect(retry.status).toBe(409);
+    expect(await readBalance(userId)).toEqual({ available: 100, held: 0 });
+    expect(await historyTypes(userId)).toEqual(['release', 'reserve', 'grant']);
   });
 
   it('charges twice for two separate requests', async () => {

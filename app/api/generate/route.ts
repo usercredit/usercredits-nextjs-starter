@@ -1,6 +1,6 @@
-import { CreditsError, CreditsUnavailableError, InsufficientCreditsError } from 'usercredits';
-import { GENERATE_COST, creditsClient, readBalance } from '@/lib/credits';
-import { FakeAiError, fakeAiCall, parseFakeAiMode } from '@/lib/fake-ai';
+import { CreditsError, CreditsUnavailableError, InsufficientCreditsError, type Credits, type Reservation } from 'usercredits';
+import { GENERATE_COST, creditsClient } from '@/lib/credits';
+import { fakeAiCall, parseFakeAiMode } from '@/lib/fake-ai';
 import { getUser } from '@/lib/supabase/server';
 
 /**
@@ -11,8 +11,6 @@ import { getUser } from '@/lib/supabase/server';
  *   2. work     run the AI call
  *   3. confirm  charge the hold when the work succeeded, or
  *      release  give the credits back when it failed
- *
- * `withCredits` does steps 1 and 3 around your function. The README shows the same flow step by step.
  */
 export async function POST(request: Request) {
   const user = await getUser();
@@ -23,43 +21,39 @@ export async function POST(request: Request) {
   if (!prompt) return Response.json({ error: 'empty_prompt', message: 'Write a prompt first.' }, { status: 400 });
   const mode = parseFakeAiMode(body?.mode); // demo switch: remove it together with the fake AI
 
-  // The browser sends one key per click. If the same request arrives twice (a retry after a lost
-  // answer), the user is charged once.
+  // The browser sends one key per click, so a double click or an automatic retry is recognised as
+  // the same request.
   const requestKey = request.headers.get('idempotency-key');
   if (requestKey !== null && !/^[A-Za-z0-9_-]{8,64}$/.test(requestKey)) {
     return Response.json({ error: 'bad_idempotency_key', message: 'Idempotency-Key must be 8 to 64 letters, digits, - or _.' }, { status: 400 });
   }
 
+  // 1. Reserve.
+  let credits: Credits;
+  let reservation: Reservation;
   try {
-    let alreadyCharged = false;
-    const text = await creditsClient().withCredits(
-      user.id,
-      GENERATE_COST,
-      async (run) => {
-        alreadyCharged = run.reservation?.status === 'confirmed'; // a retry of a request that was charged before
-        return fakeAiCall(prompt, mode); // <- your real AI call goes here
-      },
-      {
-        ...(requestKey ? { idempotencyKey: `generate:${user.id}:${requestKey}` } : {}),
-        metadata: { action: 'generate' },
-      },
-    );
-    const balance = await readBalance(user.id);
-    return Response.json({ text, charged: alreadyCharged ? 0 : GENERATE_COST, balance: balance.available });
+    credits = creditsClient();
+    const hold = await credits.reserve({
+      userId: user.id,
+      amount: GENERATE_COST,
+      metadata: { action: 'generate' },
+      ...(requestKey ? { idempotencyKey: `generate:${user.id}:${requestKey}` } : {}),
+    });
+    if (hold.replayed) {
+      // This key was used before. Never run paid work a second time for the same request.
+      return Response.json({ error: 'duplicate_request', message: 'This request was already received. It is charged at most once.' }, { status: 409 });
+    }
+    reservation = hold.reservation;
   } catch (err) {
     if (err instanceof InsufficientCreditsError) {
-      // Nothing was reserved and the AI call did not run.
+      // Nothing is on hold and the AI call does not run.
       return Response.json(
         { error: 'not_enough_credits', message: `This costs ${err.requested} credits and you have ${err.available}.`, available: err.available, needed: err.requested },
         { status: 402 },
       );
     }
-    if (err instanceof FakeAiError) {
-      // The hold was released: the user paid nothing for the failed call.
-      return Response.json({ error: 'generation_failed', message: 'The AI call failed. Your credits were given back.' }, { status: 502 });
-    }
     if (err instanceof CreditsUnavailableError) {
-      // The credits service could not be reached, so the AI call did not run and nothing was charged.
+      // The credits service cannot be reached: do not work for free.
       return Response.json({ error: 'credits_unavailable', message: 'Credits are unavailable right now. Try again in a moment.' }, { status: 503 });
     }
     if (err instanceof CreditsError) {
@@ -68,5 +62,26 @@ export async function POST(request: Request) {
       return Response.json({ error: 'credits_setup', message: 'Credits are not set up correctly. See the server log.' }, { status: 500 });
     }
     throw err;
+  }
+
+  // 2. Do the work.
+  let text: string;
+  try {
+    text = await fakeAiCall(prompt, mode); // <- your real AI call goes here
+  } catch {
+    // 3b. It failed: give the credits back. (If this call fails too, the hold expires by itself.)
+    await credits.release(reservation.id).catch(() => undefined);
+    return Response.json({ error: 'generation_failed', message: 'The AI call failed. Your credits were given back.' }, { status: 502 });
+  }
+
+  // 3a. It worked: charge the hold.
+  try {
+    const { balance } = await credits.confirm(reservation.id);
+    return Response.json({ text, charged: GENERATE_COST, balance: balance.available });
+  } catch (err) {
+    // Rare: the work is done but the charge could not be recorded. The user keeps the result; the
+    // hold expires by itself and the credits return to them.
+    console.error('Could not confirm the charge:', err);
+    return Response.json({ text, charged: 0, balance: null });
   }
 }
