@@ -2,7 +2,8 @@
  * A TEST DOUBLE of the UserCredits HTTP API. It is not the product and not how the product works inside.
  *
  * It answers the handful of endpoints the SDK calls, with the same JSON shapes, and keeps everything in
- * memory. Left out on purpose: expiry, allowances, refunds, rate limits, storage. Use it for the tests
+ * memory. Left out on purpose: expiry, allowances, rate limits, storage, and everything a payment provider
+ * does. A refund can only be acted out through the test-only address /__stub/refund. Use it for the tests
  * and for clicking through the app before the hosted service exists; never for anything real.
  */
 import { randomUUID } from 'node:crypto';
@@ -86,6 +87,13 @@ export function startStub({ port = 0, welcomeCredits = 0 } = {}) {
         const { available, held } = account(r.user_id);
         return ok({ reservation: { ...r }, balance: { available, held } });
       }
+    }
+    // TEST ONLY, not part of the UserCredits API. It stands in for "Paddle or Stripe reported a refund".
+    // The real service takes the credits back by itself when the provider's webhook arrives; an app calls nothing.
+    if (method === 'POST' && path === '/__stub/refund') {
+      const balance = move(body.user_id, 'clawback', -body.amount, 0);
+      account(body.user_id).entries[0].metadata = { reason: 'refund' };
+      return ok({ balance });
     }
     return refuse(404, 'not_found', 'No such endpoint');
   }

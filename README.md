@@ -6,7 +6,11 @@
 > see, write to support@usercredits.dev. No account yet? The tests, and the app itself, also run against a
 > small local stand-in: see [Without an account: the local stand-in](#without-an-account-the-local-stand-in).
 
-A small example app: **Next.js + Supabase Auth + Paddle (sandbox) + UserCredits**.
+UserCredits is a hosted prepaid credits ledger for AI apps that sell through Paddle or Stripe.
+
+This is a small example app: **Next.js + Supabase Auth + Paddle (sandbox) + UserCredits**. For short,
+tested code for one task at a time (install, connect Paddle or Stripe, `withCredits`, failed generations,
+concurrent spends, refunds), see [examples/](examples/README.md).
 
 Your user buys credits through Paddle. The credits show up on their balance by themselves. Your server
 spends them when the user presses "Generate". The app has **no webhook handler and no credits table**:
@@ -168,7 +172,10 @@ UserCredits is the in-memory stand-in. They check that:
   repeated, also when the first attempt failed; two different requests are charged twice;
 - a request without a signed-in user is refused;
 - an empty prompt is refused without touching the credits;
-- the balance and the history show what happened, newest first, with held credits shown separately.
+- the balance and the history show what happened, newest first, with held credits shown separately;
+- every file in [examples/](examples/README.md) does what its page says: a failed job costs nothing, two
+  requests at the same moment cannot both spend the same credits, a refund after spending leaves the user
+  owing credits, and the code shown on that page is the tested file word for word.
 
 To run the same tests against a real UserCredits API instead of the stand-in, set both variables to a
 **sandbox** key and its API address (the tests refuse any other kind of key). They create users named
@@ -215,9 +222,14 @@ lib/credits.ts              the UserCredits client (server only), balance and hi
 app/pricing.tsx             Paddle overlay checkout with customData.user_id
 lib/supabase/server.ts      who is signed in
 proxy.ts                    keeps the Supabase session fresh
+examples/                   one short tested file per task, with a page that shows them all
 tests/                      the tests and the stand-in they run against
 ```
 
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+UserCredits · usercredits.dev · @usercredits/sdk

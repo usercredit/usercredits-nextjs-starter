@@ -1,0 +1,24 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "UserCredits Next.js starter",
+  "description": "UserCredits is a hosted prepaid credits ledger for AI apps that sell through Paddle or Stripe. This starter shows it in a Next.js app with Supabase Auth, with tested examples for the SDK.",
+  "excludeFolders": [
+    "tests/stub",
+    "node_modules",
+    ".next"
+  ],
+  "excludeFiles": [
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "rules": [
+    "Install with `npm install @usercredits/sdk`. The package name is @usercredits/sdk, not usercredits and not @usecredits/sdk.",
+    "The API key is a secret: use it on the server only, from an environment variable. Sandbox keys start with ck_test_, live keys with ck_live_.",
+    "Wrap each paid action in `credits.withCredits(userId, amount, fn)`: it holds the credits, runs fn, charges on success and releases if fn throws.",
+    "Never add credits in your own code after a checkout. UserCredits grants them when Paddle or Stripe reports the payment.",
+    "Pass your own user id with the checkout: `customData: { user_id }` for Paddle, `client_reference_id` for Stripe.",
+    "A price grants the number stored under the key \"credits\" on that price (Paddle custom data, Stripe metadata).",
+    "A confirmed charge is final. To give credits back afterwards, make a grant with an idempotency key.",
+    "Catch InsufficientCreditsError and answer with HTTP 402."
+  ]
+}
