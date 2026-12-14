@@ -1,0 +1,27 @@
+name: CI
+
+# Checks that the starter still works for someone who has just cloned it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # A clean install from the lock file. It fails when package.json and package-lock.json disagree,
+      # or when a package (the UserCredits SDK included) cannot be downloaded from npm.
+      - run: npm ci
+      - run: npm run lint
+      # The tests need no account and no network: they run against the local stand-in.
+      - run: npm test
+      - run: npm run build

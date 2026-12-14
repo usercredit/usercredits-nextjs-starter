@@ -1,5 +1,5 @@
 // `npm run stub`: runs the test double as a local server, so the app can be clicked through
-// before the hosted UserCredits service exists. See "Before UserCredits is live" in the README.
+// without a UserCredits account. See "Without an account: the local stand-in" in the README.
 import { startStub } from './usercredits-stub.mjs';
 
 const WELCOME_CREDITS = 100; // no Paddle webhook reaches the stub, so every new user simply starts with some credits

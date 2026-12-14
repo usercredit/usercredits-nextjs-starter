@@ -1,10 +1,10 @@
 # UserCredits Next.js starter
 
-> **Status, December 2026: UserCredits is not live yet.** The hosted service (usercredits.dev) and the
-> SDK's npm package (`@usercredits/sdk`) have not launched as of this writing. Until they do, there is no account to
-> create and `npm install` cannot download the SDK. What works today: the tests, and the app itself,
-> run against a small local stub of the service. See [Before UserCredits is live](#before-usercredits-is-live).
-> The rest of this README describes how the starter works once the service is live.
+> **Status, 14 December 2026: UserCredits is live.** The hosted service runs at usercredits.dev and the SDK
+> is on npm as `@usercredits/sdk`, so `npm install` works as it stands. The sandbox is free: create an
+> account and you get a sandbox key at once. The service is new: if a step below does not match what you
+> see, write to support@usercredits.dev. No account yet? The tests, and the app itself, also run against a
+> small local stand-in: see [Without an account: the local stand-in](#without-an-account-the-local-stand-in).
 
 A small example app: **Next.js + Supabase Auth + Paddle (sandbox) + UserCredits**.
 
@@ -133,31 +133,11 @@ Everything below happens in sandbox: no real money moves.
    Open http://localhost:3000, create an account, buy a pack with one of Paddle's test cards, and wait a
    few seconds: the balance appears. Press Generate and watch the balance and the history change.
 
-## Before UserCredits is live
+## Without an account: the local stand-in
 
-As of this writing the service and the npm package are not public. Two things follow.
-
-**1. The SDK cannot be downloaded from npm yet.** `package.json` already names it the way it will be
-published (`"@usercredits/sdk": "^0.1.0"`), so a plain `npm install` fails with a "404 Not Found" for
-`@usercredits/sdk`. Until the package is published, install it from a tarball built from the SDK's source
-(only people with access to the UserCredits source can do this):
-
-```bash
-# in the UserCredits source repository
-cd packages/sdk && pnpm build && pnpm pack --pack-destination /some/folder
-
-# in this starter: installs everything, including the SDK from the tarball
-npm install --no-save /some/folder/usercredits-sdk-0.1.0.tgz
-```
-
-`--no-save` matters: it keeps the tarball path out of `package.json` and `package-lock.json`, so nothing
-machine-specific is committed. `package-lock.json` therefore has no entry for `@usercredits/sdk` yet. After
-the package is published, run `npm install` once and commit the updated lock file; from then on this
-section can be deleted.
-
-**2. There is no hosted service to talk to yet.** The repository contains a small stand-in for the
-UserCredits API (`tests/stub/usercredits-stub.mjs`, about a hundred lines, everything in memory). It is a
-test double, not the product: no Paddle, no expiry, no refunds, nothing saved.
+The repository contains a small stand-in for the UserCredits API (`tests/stub/usercredits-stub.mjs`, about
+a hundred lines, everything in memory). It is a test double, not the product: no Paddle, no expiry, no
+refunds, nothing saved. Use it to look around before you create an account, or to work offline.
 
 - The tests use it automatically: `npm test` needs no account and no network.
 - To click through the app, run it as a local server:
@@ -168,11 +148,9 @@ test double, not the product: no Paddle, no expiry, no refunds, nothing saved.
 
   It prints two lines for `.env.local` (`USERCREDITS_BASE_URL` and a fake `USERCREDITS_API_KEY`). You
   still need a Supabase project to sign in. Every new user starts with 100 pretend credits, because no
-  Paddle purchase can reach the stub: the checkout opens, but buying does not add credits.
+  Paddle purchase can reach the stand-in: the checkout opens, but buying does not add credits.
 
-**What cannot work until launch:** creating a UserCredits account, getting a real key, connecting
-Paddle, and therefore the real path "pay in Paddle → credits appear". Steps 3 to 5 of the setup above
-describe the service as it is being built and may change in details.
+The real path, "pay in Paddle, credits appear", needs the real service: steps 3 to 5 of the setup above.
 
 ## Tests
 
